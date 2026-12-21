@@ -164,7 +164,14 @@ input[type=range]{width:190px;accent-color:var(--accent)}
 #imgLb{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:9999;cursor:zoom-out;padding:24px}
 #imgLb.on{display:flex}
 #imgLb img{max-width:94vw;max-height:90vh;border-radius:12px;box-shadow:0 12px 48px rgba(0,0,0,.5)}
-.tl2{display:flex;gap:8px}.tl2 input{flex:1;min-width:0;background:none;border:0;outline:0;color:#d6dae2;font:inherit}
+.tl2{display:flex;gap:8px;align-items:center}.tl2 input{flex:1;min-width:0;background:none;border:0;outline:0;color:#d6dae2;font:inherit}
+#emb{all:unset;cursor:pointer;flex:none;width:24px;height:24px;display:grid;place-items:center;border-radius:6px;font-size:15px;line-height:1;opacity:.8}
+#emb:hover,#emb.on{background:rgba(255,255,255,.12);opacity:1}
+#emb:focus-visible{outline:2px solid #9be8b0;outline-offset:1px}
+#empop{position:absolute;right:12px;bottom:46px;width:268px;display:none;grid-template-columns:repeat(8,1fr);gap:2px;padding:8px;border-radius:12px;background:rgba(28,32,40,.97);border:1px solid rgba(255,255,255,.14);box-shadow:0 12px 32px rgba(0,0,0,.5);z-index:20}
+#empop.on{display:grid}
+#empop button{all:unset;cursor:pointer;width:100%;aspect-ratio:1;display:grid;place-items:center;border-radius:7px;font-size:19px;line-height:1}
+#empop button:hover,#empop button:focus-visible{background:rgba(255,255,255,.14)}
 .wps{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 .wp{all:unset;cursor:pointer;width:64px;height:42px;border-radius:9px;display:grid;place-items:center;font-size:18px;box-shadow:0 0 0 1px var(--line)}
 .wp.wp-def{background:var(--wp-meili) center/cover no-repeat}
@@ -397,7 +404,7 @@ input[type=range]{width:190px;accent-color:var(--accent)}
 
 <section class="win" id="w-term" aria-label="Terminal" style="width:min(640px,96vw);height:min(400px,calc(100% - 130px))">
   <div class="tool"><span class="tl"><button class="x" aria-label="Close"><i></i></button><button class="y" aria-label="Minimize"><i></i></button><button class="z" aria-label="Zoom"><i></i></button></span><b>Terminal — guest@xiaodu</b></div>
-  <div class="term" id="term"><div id="tout"></div><div class="tl2"><span class="pp">guest@xiaodu ~ %</span><input id="tin" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Terminal input"></div></div><input type="file" id="timgf" accept="image/*" hidden>
+  <div class="term" id="term"><div id="tout"></div><div class="tl2"><span class="pp">guest@xiaodu ~ %</span><input id="tin" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Terminal input"><button id="emb" type="button" aria-label="表情" title="表情">😀</button></div></div><input type="file" id="timgf" accept="image/*" hidden>
 </section>
 
 <section class="win" id="w-skills" aria-label="Skills" style="width:min(460px,96vw);height:auto">
@@ -1392,6 +1399,34 @@ window.__XD_IMG__={"mail": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAA
     }
     var imgF=document.getElementById("timgf");
     if(imgF){ imgF.addEventListener("change",function(){ var f=imgF.files&&imgF.files[0]; if(f) sendImg(f); imgF.value=""; }); }
+    var EMOJIS=["😀","😂","🤣","😊","😍","🥰","😘","😎","🤔","😴","😭","😡","😱","🥳","😅","🙄","😏","😬","🤗","🫡","👍","👎","👏","🙏","🤝","💪","❤️","💔","🔥","✨","🎉","🎊","🎁","🌹","🌸","🍺","☕","🍜","🐮","🐶"];
+    var emb=document.getElementById("emb"), empop=null;
+    function closeEmoji(){ if(empop) empop.classList.remove("on"); if(emb) emb.classList.remove("on"); }
+    function insertEmoji(ch){
+      var st=tin.selectionStart, en=tin.selectionEnd;
+      if(typeof st!=="number") st=en=tin.value.length;
+      tin.value=tin.value.slice(0,st)+ch+tin.value.slice(en);
+      var p=st+ch.length;
+      try{ tin.setSelectionRange(p,p); }catch(e){}
+      tin.focus();
+    }
+    if(emb){
+      emb.addEventListener("click",function(e){
+        e.stopPropagation();
+        if(!empop){
+          empop=document.createElement("div"); empop.id="empop"; empop.setAttribute("role","dialog"); empop.setAttribute("aria-label","表情");
+          EMOJIS.forEach(function(ch){ var b=document.createElement("button"); b.type="button"; b.textContent=ch; b.setAttribute("aria-label","表情 "+ch); b.addEventListener("click",function(ev){ ev.stopPropagation(); insertEmoji(ch); }); empop.appendChild(b); });
+          document.getElementById("w-term").appendChild(empop);
+        }
+        var on=empop.classList.contains("on");
+        if(on){ closeEmoji(); } else { empop.classList.add("on"); emb.classList.add("on"); }
+      });
+      document.addEventListener("pointerdown",function(e){
+        if(!empop || !empop.classList.contains("on")) return;
+        if(empop.contains(e.target) || e.target===emb) return;
+        closeEmoji();
+      },true);
+    }
     tin.addEventListener("paste",function(e){
       var cd=e.clipboardData||window.clipboardData; if(!cd) return;
       var items=cd.items||[];
@@ -1418,12 +1453,13 @@ window.__XD_IMG__={"mail": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAA
       chatLine(meName, meColor, txt);
       if(connected) pub({t:"chat",id:meId,name:meName,color:meColor,text:txt});
     };
-    CMD.help="Commands: about, skills, projects, experience, contact, clear, img, help\n其他任意文字 = 聊天消息，会带上你的昵称发给所有在线的人。\n发图片：直接粘贴截图、把图片拖进终端，或输入 img 选择图片。";
+    CMD.help="Commands: about, skills, projects, experience, contact, clear, img, help\n其他任意文字 = 聊天消息，会带上你的昵称发给所有在线的人。\n发图片：直接粘贴截图、把图片拖进终端，或输入 img 选择图片。\n表情：点输入框右侧的 😀 按钮选表情插入。";
     var chatHinted=false;
     function resetTerm(){
       tout.innerHTML="";
       try{ tin.value=""; }catch(e){}
       if(lb){ lb.classList.remove("on"); var li=lb.querySelector("img"); if(li) li.src=""; }
+      try{ if(typeof closeEmoji==="function") closeEmoji(); }catch(e){}
       try{ _run("about"); say("Type help for more commands.","o"); }catch(e){}
       if(connected) say("多人聊天已连接：在终端输入任意文字即可和大家聊天（会显示你的昵称）。","o");
     }
