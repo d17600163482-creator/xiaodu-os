@@ -157,6 +157,11 @@ input[type=range]{width:190px;accent-color:var(--accent)}
 .term .p,.term .pp{color:#9be8b0}.term .o{white-space:pre-wrap;max-width:70ch}
 .term .chat{color:#f1f4f9}
 .term .chat b{font-weight:700;margin-right:2px}
+.term .chatimg{display:block;margin:5px 0 2px;max-width:220px;max-height:170px;border-radius:8px;border:1px solid rgba(255,255,255,.18);cursor:zoom-in;object-fit:cover}
+.term.drop{outline:2px dashed rgba(155,232,176,.75);outline-offset:-6px}
+#imgLb{position:fixed;inset:0;background:rgba(0,0,0,.72);display:none;align-items:center;justify-content:center;z-index:9999;cursor:zoom-out;padding:24px}
+#imgLb.on{display:flex}
+#imgLb img{max-width:94vw;max-height:90vh;border-radius:12px;box-shadow:0 12px 48px rgba(0,0,0,.5)}
 .tl2{display:flex;gap:8px}.tl2 input{flex:1;min-width:0;background:none;border:0;outline:0;color:#d6dae2;font:inherit}
 .wps{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
 .wp{all:unset;cursor:pointer;width:64px;height:42px;border-radius:9px;display:grid;place-items:center;font-size:18px;box-shadow:0 0 0 1px var(--line)}
@@ -390,7 +395,7 @@ input[type=range]{width:190px;accent-color:var(--accent)}
 
 <section class="win" id="w-term" aria-label="Terminal" style="width:min(640px,96vw);height:min(400px,calc(100% - 130px))">
   <div class="tool"><span class="tl"><button class="x" aria-label="Close"><i></i></button><button class="y" aria-label="Minimize"><i></i></button><button class="z" aria-label="Zoom"><i></i></button></span><b>Terminal — guest@xiaodu</b></div>
-  <div class="term" id="term"><div id="tout"></div><div class="tl2"><span class="pp">guest@xiaodu ~ %</span><input id="tin" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Terminal input"></div></div>
+  <div class="term" id="term"><div id="tout"></div><div class="tl2"><span class="pp">guest@xiaodu ~ %</span><input id="tin" autocomplete="off" autocapitalize="off" spellcheck="false" aria-label="Terminal input"></div></div><input type="file" id="timgf" accept="image/*" hidden>
 </section>
 
 <section class="win" id="w-skills" aria-label="Skills" style="width:min(460px,96vw);height:auto">
@@ -845,7 +850,7 @@ window.__XD_IMG__={"mail": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAA
   var CMD={
     about:"Hi, I’m Xiao Du.\n[Your job title] · [City, Country]\n[Write two or three sentences on what you do, what you care about, and the role you’re looking for.]\nAvailable from [month, year].",
     skills:"[Skill one]   [Skill two]   [Skill three]   [Skill four]   [Skill five]",
-    help:"Commands: about, skills, projects, experience, contact, clear"
+    help:"Commands: about, skills, projects, experience, contact, clear, img"
   };
   function say(t,c){var d=document.createElement("div");d.className=c||"o";d.textContent=t;tout.appendChild(d);tm.scrollTop=tm.scrollHeight}
   function run(v){
@@ -1321,23 +1326,97 @@ window.__XD_IMG__={"mail": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAA
     /* ---- terminal: shared shell commands + multi-user chat ---- */
     var _run=run;
     var SHELL_CMDS={about:1,skills:1,projects:1,experience:1,contact:1,clear:1,help:1};
-    function chatLine(name,color,text){
+    var lb=null;
+    function showLb(src){
+      if(!lb){ lb=document.createElement("div"); lb.id="imgLb"; lb.innerHTML='<img alt="图片预览">'; lb.addEventListener("click",function(){ lb.classList.remove("on"); lb.querySelector("img").src=""; }); document.body.appendChild(lb); }
+      lb.querySelector("img").src=src; lb.classList.add("on");
+    }
+    function chatLine(name,color,text,img){
       var d=document.createElement("div"); d.className="o chat";
       var b=document.createElement("b"); b.textContent=(name||"访客")+"："; b.style.color=color||"#9be8b0";
-      d.appendChild(b); d.appendChild(document.createTextNode(String(text)));
+      d.appendChild(b);
+      if(img){
+        var im=document.createElement("img"); im.className="chatimg"; im.alt="图片"; im.src=img;
+        im.addEventListener("load",function(){ tm.scrollTop=tm.scrollHeight; });
+        im.addEventListener("click",function(ev){ ev.stopPropagation(); showLb(img); });
+        d.appendChild(im);
+      } else {
+        d.appendChild(document.createTextNode(String(text)));
+      }
       tout.appendChild(d); tm.scrollTop=tm.scrollHeight;
     }
+    var IMG_CAP=52000;
+    function compressImg(file, cb){
+      var url=URL.createObjectURL(file), im=new Image();
+      im.onload=function(){
+        var done=false;
+        try{
+          var w=im.naturalWidth||im.width, h=im.naturalHeight||im.height;
+          if(!w||!h){ cb(null); return; }
+          var maxSide=640, q=0.72, out="", cv=document.createElement("canvas"), cx=cv.getContext("2d");
+          for(var k=0;k<12;k++){
+            var sc=Math.min(1, maxSide/Math.max(w,h));
+            var cw=Math.max(1,Math.round(w*sc)), ch=Math.max(1,Math.round(h*sc));
+            cv.width=cw; cv.height=ch;
+            cx.fillStyle="#14171c"; cx.fillRect(0,0,cw,ch);
+            cx.drawImage(im,0,0,cw,ch);
+            out=cv.toDataURL("image/jpeg",q);
+            if(out.length<=IMG_CAP){ done=true; break; }
+            if(q>0.42) q-=0.1; else { maxSide=Math.round(maxSide*0.8); q=0.62; if(maxSide<160) break; }
+          }
+          try{ URL.revokeObjectURL(url); }catch(e){}
+          cb(out && out.length<=IMG_CAP+6000 ? out : null);
+        }catch(e){ try{ URL.revokeObjectURL(url); }catch(_){} cb(null); }
+      };
+      im.onerror=function(){ try{ URL.revokeObjectURL(url); }catch(e){} cb(null); };
+      im.src=url;
+    }
+    function sendImg(file){
+      if(!file || !/^image\//.test(file.type||"")) return false;
+      compressImg(file, function(data){
+        if(!data){ say("图片处理失败（格式不支持或过大），没有发送。","o"); return; }
+        chatLine(meName, meColor, "", data);
+        if(connected) pub({t:"chat",id:meId,name:meName,color:meColor,img:data});
+      });
+      return true;
+    }
+    var imgF=document.getElementById("timgf");
+    if(imgF){ imgF.addEventListener("change",function(){ var f=imgF.files&&imgF.files[0]; if(f) sendImg(f); imgF.value=""; }); }
+    tin.addEventListener("paste",function(e){
+      var cd=e.clipboardData||window.clipboardData; if(!cd) return;
+      var items=cd.items||[];
+      for(var i=0;i<items.length;i++){
+        if(items[i].type && items[i].type.indexOf("image/")===0){
+          var f=items[i].getAsFile(); if(f){ e.preventDefault(); sendImg(f); return; }
+        }
+      }
+    });
+    tm.addEventListener("dragover",function(e){ e.preventDefault(); tm.classList.add("drop"); });
+    tm.addEventListener("dragleave",function(){ tm.classList.remove("drop"); });
+    tm.addEventListener("drop",function(e){
+      e.preventDefault(); tm.classList.remove("drop");
+      var fs=(e.dataTransfer&&e.dataTransfer.files)||[];
+      for(var i=0;i<fs.length;i++){ if(fs[i].type && fs[i].type.indexOf("image/")===0){ sendImg(fs[i]); break; } }
+    });
     run=function(v){
       v=(v==null?"":String(v)).trim();
       if(!v) return;
       var low=v.toLowerCase();
+      if(low==="img"){ if(imgF) imgF.click(); else say("当前环境不支持选择图片。","o"); return; }
       if(SHELL_CMDS[low]){ _run(low); if(connected) pub({t:"term",id:meId,v:low}); return; }
       var txt=v.slice(0,400);
       chatLine(meName, meColor, txt);
       if(connected) pub({t:"chat",id:meId,name:meName,color:meColor,text:txt});
     };
-    CMD.help="Commands: about, skills, projects, experience, contact, clear, help\n其他任意文字 = 聊天消息，会带上你的昵称发给所有在线的人。";
+    CMD.help="Commands: about, skills, projects, experience, contact, clear, img, help\n其他任意文字 = 聊天消息，会带上你的昵称发给所有在线的人。\n发图片：直接粘贴截图、把图片拖进终端，或输入 img 选择图片。";
     var chatHinted=false;
+    function resetTerm(){
+      tout.innerHTML="";
+      try{ tin.value=""; }catch(e){}
+      if(lb){ lb.classList.remove("on"); var li=lb.querySelector("img"); if(li) li.src=""; }
+      try{ _run("about"); say("Type help for more commands.","o"); }catch(e){}
+      if(connected) say("多人聊天已连接：在终端输入任意文字即可和大家聊天（会显示你的昵称）。","o");
+    }
 
     /* ---- periodic layout reset (every 5 minutes) ---- */
     var DEF_WIN={}, RESET_MS=5*60*1000, resetTimer=0;
@@ -1359,7 +1438,8 @@ window.__XD_IMG__={"mail": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAA
           w.style.left=""; w.style.top=""; w.style.zIndex="";
         }
       });
-      try{ focus(document.getElementById("w-term")); sync(); say("—— 布局已重置：窗口、图标和 Dock 已恢复默认 ——","o"); }catch(e){}
+      try{ resetTerm(); }catch(e){}
+      try{ focus(document.getElementById("w-term")); sync(); say("—— 布局已重置：窗口、图标、Dock 和终端已恢复默认 ——","o"); }catch(e){}
       lastSnapJson="";
     }
     function doReset(){ localReset(); if(connected) pub({t:"reset",id:meId}); armReset(); }
@@ -1380,7 +1460,11 @@ window.__XD_IMG__={"mail": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAA
       if(m.t==="bye"){ removePeer(m.id); return; }
       if(m.t==="snap"){ applySnap(m); ready=true; return; }
       if(m.t==="term"){ try{ _run(String(m.v==null?"":m.v)); }catch(e){} return; }
-      if(m.t==="chat"){ chatLine(m.name, m.color, String(m.text==null?"":m.text).slice(0,400)); return; }
+      if(m.t==="chat"){
+        if(typeof m.img==="string" && /^data:image\/(jpeg|png|webp);base64,/.test(m.img) && m.img.length<=70000){ chatLine(m.name, m.color, "", m.img); }
+        else chatLine(m.name, m.color, String(m.text==null?"":m.text).slice(0,400));
+        return;
+      }
       if(m.t==="reset"){ localReset(); ready=true; lastSnapJson=JSON.stringify(buildSnap()); armReset(); return; }
     }
 
