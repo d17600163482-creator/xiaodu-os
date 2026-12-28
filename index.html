@@ -322,7 +322,7 @@ input[type=range]{width:190px;accent-color:var(--accent)}
 </style>
 </head>
 <body>
-<header id="mb" class="glass">
+<header id="mb" class="glass notranslate" translate="no">
   <button class="apple" id="appleBtn" aria-label="Apple menu" aria-haspopup="true">
     <svg viewBox="0 0 17 20" aria-hidden="true"><path fill="currentColor" d="M13.95 10.62c-.02-2.04 1.66-3.03 1.74-3.08-0.95-1.39-2.43-1.58-2.95-1.6-1.26-.13-2.45.74-3.09.74-.63 0-1.61-.72-2.65-.7-1.36.02-2.62.79-3.32 2.01-1.42 2.46-.36 6.1 1.02 8.1.67.98 1.48 2.08 2.53 2.04 1.02-.04 1.41-.66 2.64-.66 1.24 0 1.59.66 2.67.64 1.1-.02 1.8-1 2.47-1.98.78-1.13 1.1-2.23 1.12-2.28-.02-.01-2.15-.83-2.18-3.23zM11.7 3.76c.56-.68.94-1.62.84-2.56-.81.03-1.79.54-2.37 1.22-.52.6-.98 1.56-.86 2.48.91.07 1.83-.46 2.39-1.14z"/></svg>
   </button>
@@ -525,8 +525,11 @@ window.__XD_IMG__={"mail": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMAAAA
   fSearchInput.addEventListener("input",function(){finderQ=fSearchInput.value.trim();renderFinder();});
 
   var wins=document.querySelectorAll(".win");
+  var _appNameNow="";
   function setAppName(w){
-    var id=w&&w.id; document.getElementById("appNameBtn").textContent=APP_TITLES[id]||"Xiao Du OS";
+    var id=w&&w.id, t=APP_TITLES[id]||"Xiao Du OS", el=document.getElementById("appNameBtn");
+    if(_appNameNow===t) return;
+    _appNameNow=t; el.textContent=t;
   }
   function focus(w){
     wins.forEach(function(x){x.classList.remove("act")});
